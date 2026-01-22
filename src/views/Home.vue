@@ -2,7 +2,7 @@
   <div class="home">
     <div class="hero-section">
       <h1 class="hero-title">Plex Playlist Downloader</h1>
-      <p class="hero-subtitle">Connect to your Plex server and download your music playlists</p>
+      <p class="hero-subtitle">Connect to your local Plex server and download your music playlists</p>
     </div>
 
     <div class="connection-section">

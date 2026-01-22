@@ -32,6 +32,14 @@
               <span class="label">Tracks:</span>
               <span class="value">{{ playlist.items.length }}</span>
             </div>
+            <div class="info-item">
+              <span class="label">Total Duration:</span>
+              <span class="value">{{ totalDurationFormatted }}</span>
+            </div>
+            <div class="info-item">
+              <span class="label">Estimated ZIP Size:</span>
+              <span class="value">{{ estimatedZipSize }}</span>
+            </div>
           </div>
         </div>
 
@@ -98,7 +106,7 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { PlexAPI } from '../services/plexApi'
 import JSZip from 'jszip'
@@ -134,6 +142,64 @@ export default {
       url: localStorage.getItem('plexUrl'),
       token: localStorage.getItem('plexToken')
     }
+
+    // Computed properties for playlist statistics
+    const totalDuration = computed(() => {
+      if (!playlist.value?.items) return 0
+      return playlist.value.items.reduce((total, track) => total + (track.duration || 0), 0)
+    })
+
+    const totalDurationMinutes = computed(() => {
+      return Math.round(totalDuration.value / 60000) // Convert ms to minutes
+    })
+
+    const totalDurationFormatted = computed(() => {
+      const minutes = totalDurationMinutes.value
+      if (minutes < 60) {
+        return `${minutes} minutes`
+      } else {
+        const hours = Math.floor(minutes / 60)
+        const remainingMinutes = minutes % 60
+        return `${hours}h ${remainingMinutes}m`
+      }
+    })
+
+    const estimatedZipSize = computed(() => {
+      if (!playlist.value?.items) return 'Unknown'
+      
+      // Estimate based on average file sizes by format
+      const formatEstimates = {
+        'mp3': 5 * 1024 * 1024, // ~5MB average
+        'flac': 25 * 1024 * 1024, // ~25MB average
+        'm4a': 8 * 1024 * 1024, // ~8MB average
+        'aac': 6 * 1024 * 1024, // ~6MB average
+        'ogg': 4 * 1024 * 1024, // ~4MB average
+        'wav': 30 * 1024 * 1024 // ~30MB average
+      }
+      
+      let totalEstimatedSize = 0
+      let trackCount = 0
+      
+      playlist.value.items.forEach(track => {
+        const container = track.media?.container || 'mp3'
+        const estimatedSize = formatEstimates[container] || formatEstimates['mp3']
+        totalEstimatedSize += estimatedSize
+        trackCount++
+      })
+      
+      // Add ZIP overhead (typically 2-5%)
+      const zipOverhead = totalEstimatedSize * 0.03
+      const totalSize = totalEstimatedSize + zipOverhead
+      
+      // Format size
+      if (totalSize > 1024 * 1024 * 1024) {
+        return `${(totalSize / (1024 * 1024 * 1024)).toFixed(1)} GB`
+      } else if (totalSize > 1024 * 1024) {
+        return `${(totalSize / (1024 * 1024)).toFixed(1)} MB`
+      } else {
+        return `${(totalSize / 1024).toFixed(1)} KB`
+      }
+    })
 
     const loadPlaylist = async () => {
       loading.value = true
@@ -250,6 +316,10 @@ export default {
         formatDuration,
         downloadSingleTrack,
         downloadPlaylistAsZip,
+        totalDuration,
+        totalDurationMinutes,
+        totalDurationFormatted,
+        estimatedZipSize,
       }
   }
 }
@@ -382,17 +452,18 @@ export default {
 }
 
 .info-grid {
-  display: grid;
-  gap: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .info-item {
   display: flex;
-  gap: 1rem;
-  padding: 1rem;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0.5rem;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.03);
 }
 
 .info-item .label {
@@ -400,11 +471,19 @@ export default {
   color: rgba(255, 255, 255, 0.8);
   min-width: 100px;
   margin-right: 1rem;
+  text-align: left;
+  background: none;
+  padding: 0;
+  border-radius: 0;
 }
 
 .info-item .value {
   color: white;
   font-weight: 500;
+  text-align: right;
+  background: none;
+  padding: 0;
+  border-radius: 0;
 }
 
 .download-options {

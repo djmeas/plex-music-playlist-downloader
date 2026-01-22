@@ -1,0 +1,7 @@
+services:
+  plex-playlist-downloader:
+    build: .
+    container_name: plex-playlist-downloader
+    ports:
+      - "8080:80"
+    restart: unless-stopped
