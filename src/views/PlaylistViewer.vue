@@ -65,7 +65,7 @@
               class="btn btn-primary download-btn"
             >
               <Download class="icon" />
-              {{ downloading ? 'Creating ZIP...' : 'Download Playlist' }}
+              {{ downloadProgressText }}
             </button>
           </div>
         </div>
@@ -130,6 +130,7 @@ export default {
     const route = useRoute()
     const loading = ref(true)
     const downloading = ref(false)
+    const downloadChunkProgress = ref({ current: 0, total: 1 })
     const downloadingTracks = ref(new Set()) // Track which tracks are being downloaded
     const error = ref(null)
     const playlist = ref(null)
@@ -162,6 +163,12 @@ export default {
         const remainingMinutes = minutes % 60
         return `${hours}h ${remainingMinutes}m`
       }
+    })
+
+    const downloadProgressText = computed(() => {
+      if (!downloading.value) return 'Download Playlist'
+      const { current, total } = downloadChunkProgress.value
+      return total > 1 ? `Creating ZIP ${current} of ${total}...` : 'Creating ZIP...'
     })
 
     const estimatedZipSize = computed(() => {
@@ -267,30 +274,55 @@ export default {
       }
     }
 
+    // Keep chunks small to avoid "Array buffer allocation failed" - browsers limit
+    // memory per allocation (~2GB). FLAC files ~25MB each, so 25 files ≈ 625MB max.
+    const CHUNK_SIZE = 25
+
     const downloadPlaylistAsZip = async () => {
       downloading.value = true
-      
+      const baseFilename = downloadConfig.filename || playlist.value.title
+      const tracks = playlist.value.items
+      const totalChunks = Math.ceil(tracks.length / CHUNK_SIZE)
+
       try {
         const plex = new PlexAPI(plexConfig.url, plexConfig.token)
-        const zip = new JSZip()
-        const playlistFolder = zip.folder(downloadConfig.filename || playlist.value.title)
-        
-        for (let i = 0; i < playlist.value.items.length; i++) {
-          const track = playlist.value.items[i]
-          try {
-            const { blob } = await plex.downloadTrack(track)
-            const filename = `${(i + 1).toString().padStart(2, '0')} - ${track.artist} - ${track.title}.${track.media?.container || 'mp3'}`
-            playlistFolder.file(filename, blob)
-          } catch (err) {
-            console.warn(`Failed to download track ${track.title}:`, err)
+
+        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+          downloadChunkProgress.value = { current: chunkIndex + 1, total: totalChunks }
+          const startIdx = chunkIndex * CHUNK_SIZE
+          const endIdx = Math.min(startIdx + CHUNK_SIZE, tracks.length)
+          const chunkTracks = tracks.slice(startIdx, endIdx)
+
+          const zip = new JSZip()
+          const playlistFolder = zip.folder(baseFilename)
+
+          for (let i = 0; i < chunkTracks.length; i++) {
+            const track = chunkTracks[i]
+            const globalIndex = startIdx + i + 1
+            try {
+              const { blob } = await plex.downloadTrack(track)
+              const filename = `${globalIndex.toString().padStart(3, '0')} - ${track.artist} - ${track.title}.${track.media?.container || 'mp3'}`
+              playlistFolder.file(filename, blob)
+            } catch (err) {
+              console.warn(`Failed to download track ${track.title}:`, err)
+            }
+          }
+
+          const zipBlob = await zip.generateAsync({ type: 'blob' })
+          const zipFilename = totalChunks > 1
+            ? `${baseFilename} - Part ${chunkIndex + 1} of ${totalChunks}.zip`
+            : `${baseFilename}.zip`
+          saveAs(zipBlob, zipFilename)
+
+          // Free memory before next chunk to avoid allocation failures
+          if (chunkIndex < totalChunks - 1) {
+            await new Promise(resolve => setTimeout(resolve, 500))
           }
         }
-        
-        const zipBlob = await zip.generateAsync({ type: 'blob' })
-        const zipFilename = `${downloadConfig.filename || playlist.value.title}.zip`
-        saveAs(zipBlob, zipFilename)
-        
-        alert('ZIP download completed!')
+
+        alert(totalChunks > 1
+          ? `Download complete! ${totalChunks} ZIP files downloaded.`
+          : 'ZIP download completed!')
       } catch (err) {
         console.error('Failed to download playlist as ZIP:', err)
         alert(`Failed to download playlist: ${err.message}`)
@@ -308,6 +340,8 @@ export default {
           return {
         loading,
         downloading,
+        downloadChunkProgress,
+        downloadProgressText,
         downloadingTracks,
         error,
         playlist,
