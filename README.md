@@ -2,6 +2,10 @@
 
 A beautiful Vue 3 application that connects to your local Plex instance and allows you to view and download music playlists by archiving all the music files to a location of your choice.
 
+![1779052289646](image/README/1779052289646.png)
+
+![1779051139464](image/README/1779051139464.png)
+
 ## Features
 
 - 🔗 Connect to your local Plex server
