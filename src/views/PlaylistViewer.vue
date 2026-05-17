@@ -1,103 +1,100 @@
 <template>
   <div class="playlist-viewer">
-    <div class="header">
-      <router-link to="/" class="back-button">
-        <ArrowLeft class="icon" />
-        Back to Playlists
-      </router-link>
-      <h1 class="playlist-title">{{ playlist?.title || 'Loading...' }}</h1>
-      <p v-if="playlist?.summary" class="playlist-description">{{ playlist.summary }}</p>
+    <!-- Loading -->
+    <div v-if="loading" class="loading-block">
+      <div class="spinner-ring"></div>
+      <p>Loading playlist…</p>
     </div>
 
-    <div v-if="loading" class="loading">
-      <div class="spinner"></div>
-      <p>Loading playlist...</p>
-    </div>
-
-    <div v-else-if="error" class="error">
-      <p>{{ error }}</p>
+    <!-- Error -->
+    <div v-else-if="error" class="error-block">
+      <AlertCircle class="error-icon" />
+      <p class="error-text">{{ error }}</p>
       <button @click="loadPlaylist" class="btn btn-primary">Retry</button>
     </div>
 
-    <div v-else-if="playlist" class="playlist-content">
-      <div class="playlist-info">
-        <div class="info-card">
-          <h2>Playlist Information</h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="label">Title:</span>
-              <span class="value">{{ playlist.title }}</span>
-            </div>
-            <div class="info-item">
-              <span class="label">Tracks:</span>
-              <span class="value">{{ playlist.items.length }}</span>
-            </div>
-            <div class="info-item">
-              <span class="label">Total Duration:</span>
-              <span class="value">{{ totalDurationFormatted }}</span>
-            </div>
-            <div class="info-item">
-              <span class="label">Estimated ZIP Size:</span>
-              <span class="value">{{ estimatedZipSize }}</span>
+    <!-- Content -->
+    <div v-else-if="playlist" class="content">
+      <!-- Hero header -->
+      <header class="header-hero">
+        <router-link to="/" class="back-pill">
+          <ArrowLeft class="back-icon" />
+          Back
+        </router-link>
+
+        <div class="header-layout">
+          <div class="header-art" :style="heroGradient">
+            <Music class="header-art-icon" />
+          </div>
+
+          <div class="header-meta">
+            <h1 class="header-title">{{ playlist.title }}</h1>
+            <p v-if="playlist.summary" class="header-summary">{{ playlist.summary }}</p>
+            <div class="header-badges">
+              <span class="pill-badge">{{ playlist.items.length }} tracks</span>
+              <span class="pill-badge">{{ totalDurationFormatted }}</span>
+              <span class="pill-badge accent">~{{ estimatedZipSize }}</span>
             </div>
           </div>
         </div>
+      </header>
 
-        <div class="download-section">
-          <h2>Download Options</h2>
-
-          <div class="download-options">
-            <div class="form-group">
-              <label for="filename">Filename</label>
-              <input 
-                id="filename"
-                v-model="downloadConfig.filename" 
-                type="text" 
-                placeholder="My Playlist"
-                class="form-input"
-              />
-              <small class="help-text">The name for the downloaded ZIP file</small>
-            </div>
-
-            <button 
-              @click="downloadPlaylistAsZip" 
-              :disabled="downloading"
-              class="btn btn-primary download-btn"
-            >
-              <Download class="icon" />
-              {{ downloadProgressText }}
-            </button>
+      <!-- Download panel -->
+      <div class="download-panel card">
+        <div class="panel-row">
+          <div class="panel-field">
+            <label for="filename" class="field-label">Filename</label>
+            <input
+              id="filename"
+              v-model="downloadConfig.filename"
+              type="text"
+              placeholder="My Playlist"
+              class="form-input"
+            />
           </div>
+
+          <button
+            @click="downloadPlaylistAsZip"
+            :disabled="downloading"
+            class="btn btn-primary download-action"
+          >
+            <Download class="icon" />
+            {{ downloadProgressText }}
+          </button>
         </div>
       </div>
 
-      <div class="tracks-section">
-        <h2>Tracks ({{ playlist.items.length }})</h2>
-        
+      <!-- Tracks -->
+      <div class="tracks-wrap">
+        <div class="tracks-header">
+          <h2 class="tracks-title">Tracks</h2>
+          <span class="tracks-count">{{ playlist.items.length }}</span>
+        </div>
+
         <div class="tracks-list">
-          <div 
-            v-for="(track, index) in playlist.items" 
+          <div
+            v-for="(track, index) in playlist.items"
             :key="track.ratingKey"
-            class="track-item"
+            class="track-row"
           >
-            <div class="track-number">{{ index + 1 }}</div>
+            <span class="track-num">{{ index + 1 }}</span>
+
             <div class="track-info">
-              <div class="track-title">{{ track.title }}</div>
-              <div class="track-artist">{{ track.artist }}</div>
-              <div class="track-album">{{ track.album }}</div>
+              <div class="track-name">{{ track.title }}</div>
+              <div class="track-details">{{ track.artist }} · {{ track.album }}</div>
             </div>
-            <div class="track-duration">{{ formatDuration(track.duration) }}</div>
-            <div class="track-actions">
-              <button 
-                @click="downloadSingleTrack(track)"
-                :disabled="downloading || downloadingTracks.has(track.ratingKey)"
-                class="btn btn-small"
-                :title="downloadingTracks.has(track.ratingKey) ? 'Downloading...' : 'Download this track'"
-              >
-                <Loader2 v-if="downloadingTracks.has(track.ratingKey)" class="icon spinning" />
-                <Download v-else class="icon" />
-              </button>
-            </div>
+
+            <span class="track-time">{{ formatDuration(track.duration) }}</span>
+
+            <button
+              @click="downloadSingleTrack(track)"
+              :disabled="downloading || downloadingTracks.has(track.ratingKey)"
+              class="btn btn-ghost btn-sm track-dl"
+              :title="downloadingTracks.has(track.ratingKey) ? 'Downloading…' : 'Download track'"
+            >
+              <Loader2 v-if="downloadingTracks.has(track.ratingKey)" class="icon spinning" />
+              <Download v-else class="icon" />
+            </button>
           </div>
         </div>
       </div>
@@ -111,115 +108,77 @@ import { useRoute } from 'vue-router'
 import { PlexAPI } from '../services/plexApi'
 import JSZip from 'jszip'
 import { saveAs } from 'file-saver'
-import { ArrowLeft, Download, Loader2 } from 'lucide-vue-next'
+import {
+  ArrowLeft, Download, Loader2, Music, AlertCircle
+} from 'lucide-vue-next'
 
 export default {
   name: 'PlaylistViewer',
-  components: {
-    ArrowLeft,
-    Download,
-    Loader2
-  },
-  props: {
-    id: {
-      type: String,
-      required: true
-    }
-  },
+  components: { ArrowLeft, Download, Loader2, Music, AlertCircle },
+  props: { id: { type: String, required: true } },
   setup(props) {
     const route = useRoute()
     const loading = ref(true)
     const downloading = ref(false)
     const downloadChunkProgress = ref({ current: 0, total: 1 })
-    const downloadingTracks = ref(new Set()) // Track which tracks are being downloaded
+    const downloadingTracks = ref(new Set())
     const error = ref(null)
     const playlist = ref(null)
 
-    const downloadConfig = reactive({
-      filename: ''
-    })
+    const downloadConfig = reactive({ filename: '' })
 
     const plexConfig = {
       url: localStorage.getItem('plexUrl'),
       token: localStorage.getItem('plexToken')
     }
 
-    // Computed properties for playlist statistics
-    const totalDuration = computed(() => {
-      if (!playlist.value?.items) return 0
-      return playlist.value.items.reduce((total, track) => total + (track.duration || 0), 0)
+    const heroGradient = computed(() => {
+      const h = 25 + ((props.id?.length || 0) * 15) % 30
+      return {
+        background: `linear-gradient(135deg, hsl(${h}, 70%, 55%) 0%, hsl(${h + 15}, 60%, 35%) 100%)`
+      }
     })
 
-    const totalDurationMinutes = computed(() => {
-      return Math.round(totalDuration.value / 60000) // Convert ms to minutes
+    const totalDuration = computed(() => {
+      if (!playlist.value?.items) return 0
+      return playlist.value.items.reduce((t, tr) => t + (tr.duration || 0), 0)
     })
 
     const totalDurationFormatted = computed(() => {
-      const minutes = totalDurationMinutes.value
-      if (minutes < 60) {
-        return `${minutes} minutes`
-      } else {
-        const hours = Math.floor(minutes / 60)
-        const remainingMinutes = minutes % 60
-        return `${hours}h ${remainingMinutes}m`
-      }
+      const m = Math.round(totalDuration.value / 60000)
+      if (m < 60) return `${m} min`
+      return `${Math.floor(m / 60)}h ${m % 60}m`
     })
 
     const downloadProgressText = computed(() => {
       if (!downloading.value) return 'Download Playlist'
       const { current, total } = downloadChunkProgress.value
-      return total > 1 ? `Creating ZIP ${current} of ${total}...` : 'Creating ZIP...'
+      return total > 1 ? `ZIP ${current}/${total}` : 'Creating ZIP…'
     })
 
     const estimatedZipSize = computed(() => {
       if (!playlist.value?.items) return 'Unknown'
-      
-      // Estimate based on average file sizes by format
-      const formatEstimates = {
-        'mp3': 5 * 1024 * 1024, // ~5MB average
-        'flac': 25 * 1024 * 1024, // ~25MB average
-        'm4a': 8 * 1024 * 1024, // ~8MB average
-        'aac': 6 * 1024 * 1024, // ~6MB average
-        'ogg': 4 * 1024 * 1024, // ~4MB average
-        'wav': 30 * 1024 * 1024 // ~30MB average
-      }
-      
-      let totalEstimatedSize = 0
-      let trackCount = 0
-      
-      playlist.value.items.forEach(track => {
-        const container = track.media?.container || 'mp3'
-        const estimatedSize = formatEstimates[container] || formatEstimates['mp3']
-        totalEstimatedSize += estimatedSize
-        trackCount++
+      const est = { mp3: 5, flac: 25, m4a: 8, aac: 6, ogg: 4, wav: 30 }
+      let total = 0
+      playlist.value.items.forEach(t => {
+        const c = t.media?.container || 'mp3'
+        total += (est[c] || est.mp3) * 1024 * 1024
       })
-      
-      // Add ZIP overhead (typically 2-5%)
-      const zipOverhead = totalEstimatedSize * 0.03
-      const totalSize = totalEstimatedSize + zipOverhead
-      
-      // Format size
-      if (totalSize > 1024 * 1024 * 1024) {
-        return `${(totalSize / (1024 * 1024 * 1024)).toFixed(1)} GB`
-      } else if (totalSize > 1024 * 1024) {
-        return `${(totalSize / (1024 * 1024)).toFixed(1)} MB`
-      } else {
-        return `${(totalSize / 1024).toFixed(1)} KB`
-      }
+      total *= 1.03
+      if (total > 1024 ** 3) return `${(total / 1024 ** 3).toFixed(1)} GB`
+      if (total > 1024 ** 2) return `${(total / 1024 ** 2).toFixed(1)} MB`
+      return `${(total / 1024).toFixed(1)} KB`
     })
 
     const loadPlaylist = async () => {
       loading.value = true
       error.value = null
-
       try {
         const plex = new PlexAPI(plexConfig.url, plexConfig.token)
-        const playlistData = await plex.getPlaylistDetails(props.id)
-        playlist.value = playlistData
-        
-        // Set default filename if not set
+        const data = await plex.getPlaylistDetails(props.id)
+        playlist.value = data
         if (!downloadConfig.filename) {
-          downloadConfig.filename = playlistData.title.replace(/[^a-zA-Z0-9\s]/g, '')
+          downloadConfig.filename = data.title.replace(/[^a-zA-Z0-9\s]/g, '')
         }
       } catch (err) {
         error.value = err.message
@@ -228,515 +187,378 @@ export default {
       }
     }
 
-    const formatDuration = (milliseconds) => {
-      if (!milliseconds) return '--:--'
-      
-      // Convert milliseconds to seconds
-      const totalSeconds = Math.floor(milliseconds / 1000)
-      
-      if (totalSeconds < 3600) {
-        // Less than 1 hour: show MM:SS
-        const mins = Math.floor(totalSeconds / 60)
-        const secs = totalSeconds % 60
-        return `${mins}:${secs.toString().padStart(2, '0')}`
-      } else {
-        // 1 hour or more: show HH:MM:SS
-        const hours = Math.floor(totalSeconds / 3600)
-        const mins = Math.floor((totalSeconds % 3600) / 60)
-        const secs = totalSeconds % 60
-        return `${hours}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-      }
+    const formatDuration = (ms) => {
+      if (!ms) return '--:--'
+      const s = Math.floor(ms / 1000)
+      const m = Math.floor(s / 60)
+      const sec = s % 60
+      return `${m}:${sec.toString().padStart(2, '0')}`
     }
 
     const downloadSingleTrack = async (track) => {
-      if (downloadingTracks.value.has(track.ratingKey)) return // Prevent multiple downloads
-      
+      if (downloadingTracks.value.has(track.ratingKey)) return
       downloadingTracks.value.add(track.ratingKey)
-      const startTime = Date.now()
-      
       try {
         const plex = new PlexAPI(plexConfig.url, plexConfig.token)
-        console.log(`Starting download for: ${track.title}`)
-        
-        const { blob, filename } = await plex.downloadTrack(track, (percent, loaded, total, speed) => {
-          console.log(`Download progress: ${percent}% (${speed.toFixed(1)} KB/s)`)
-        })
+        const { blob, filename } = await plex.downloadTrack(track)
         saveAs(blob, filename)
       } catch (err) {
         console.error('Failed to download track:', err)
-        if (err.message.includes('timeout')) {
-          alert(`Download timeout for "${track.title}". The file may be large or your connection is slow. Try downloading the entire playlist as a ZIP instead.`)
-        } else {
-          alert(`Failed to download track "${track.title}": ${err.message}`)
-        }
+        alert(`Failed to download "${track.title}": ${err.message}`)
       } finally {
         downloadingTracks.value.delete(track.ratingKey)
       }
     }
 
-    // Keep chunks small to avoid "Array buffer allocation failed" - browsers limit
-    // memory per allocation (~2GB). FLAC files ~25MB each, so 25 files ≈ 625MB max.
     const CHUNK_SIZE = 25
 
     const downloadPlaylistAsZip = async () => {
       downloading.value = true
-      const baseFilename = downloadConfig.filename || playlist.value.title
+      const base = downloadConfig.filename || playlist.value.title
       const tracks = playlist.value.items
       const totalChunks = Math.ceil(tracks.length / CHUNK_SIZE)
-
       try {
         const plex = new PlexAPI(plexConfig.url, plexConfig.token)
-
-        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-          downloadChunkProgress.value = { current: chunkIndex + 1, total: totalChunks }
-          const startIdx = chunkIndex * CHUNK_SIZE
-          const endIdx = Math.min(startIdx + CHUNK_SIZE, tracks.length)
-          const chunkTracks = tracks.slice(startIdx, endIdx)
-
+        for (let i = 0; i < totalChunks; i++) {
+          downloadChunkProgress.value = { current: i + 1, total: totalChunks }
+          const start = i * CHUNK_SIZE
+          const slice = tracks.slice(start, Math.min(start + CHUNK_SIZE, tracks.length))
           const zip = new JSZip()
-          const playlistFolder = zip.folder(baseFilename)
-
-          for (let i = 0; i < chunkTracks.length; i++) {
-            const track = chunkTracks[i]
-            const globalIndex = startIdx + i + 1
+          const folder = zip.folder(base)
+          for (let j = 0; j < slice.length; j++) {
+            const track = slice[j]
             try {
               const { blob } = await plex.downloadTrack(track)
-              const filename = `${globalIndex.toString().padStart(3, '0')} - ${track.artist} - ${track.title}.${track.media?.container || 'mp3'}`
-              playlistFolder.file(filename, blob)
-            } catch (err) {
-              console.warn(`Failed to download track ${track.title}:`, err)
+              const fn = `${(start + j + 1).toString().padStart(3, '0')} - ${track.artist} - ${track.title}.${track.media?.container || 'mp3'}`
+              folder.file(fn, blob)
+            } catch (e) {
+              console.warn(`Failed: ${track.title}`, e)
             }
           }
-
-          const zipBlob = await zip.generateAsync({ type: 'blob' })
-          const zipFilename = totalChunks > 1
-            ? `${baseFilename} - Part ${chunkIndex + 1} of ${totalChunks}.zip`
-            : `${baseFilename}.zip`
-          saveAs(zipBlob, zipFilename)
-
-          // Free memory before next chunk to avoid allocation failures
-          if (chunkIndex < totalChunks - 1) {
-            await new Promise(resolve => setTimeout(resolve, 500))
-          }
+          const blob = await zip.generateAsync({ type: 'blob' })
+          const fn = totalChunks > 1 ? `${base} - Part ${i + 1} of ${totalChunks}.zip` : `${base}.zip`
+          saveAs(blob, fn)
+          if (i < totalChunks - 1) await new Promise(r => setTimeout(r, 500))
         }
-
-        alert(totalChunks > 1
-          ? `Download complete! ${totalChunks} ZIP files downloaded.`
-          : 'ZIP download completed!')
+        alert(totalChunks > 1 ? `Done! ${totalChunks} ZIPs downloaded.` : 'ZIP download complete!')
       } catch (err) {
-        console.error('Failed to download playlist as ZIP:', err)
-        alert(`Failed to download playlist: ${err.message}`)
+        console.error('ZIP failed:', err)
+        alert(`Failed: ${err.message}`)
       } finally {
         downloading.value = false
       }
     }
 
+    onMounted(loadPlaylist)
 
-
-    onMounted(() => {
-      loadPlaylist()
-    })
-
-          return {
-        loading,
-        downloading,
-        downloadChunkProgress,
-        downloadProgressText,
-        downloadingTracks,
-        error,
-        playlist,
-        downloadConfig,
-        loadPlaylist,
-        formatDuration,
-        downloadSingleTrack,
-        downloadPlaylistAsZip,
-        totalDuration,
-        totalDurationMinutes,
-        totalDurationFormatted,
-        estimatedZipSize,
-      }
+    return {
+      loading, downloading, downloadChunkProgress, downloadProgressText,
+      downloadingTracks, error, playlist, downloadConfig,
+      loadPlaylist, formatDuration, downloadSingleTrack, downloadPlaylistAsZip,
+      totalDurationFormatted, estimatedZipSize, heroGradient
+    }
   }
 }
 </script>
 
 <style scoped>
 .playlist-viewer {
-  max-width: 1200px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 2rem;
+  overflow-x: hidden;
 }
 
-.header {
-  margin-bottom: 3rem;
+/* ─── Loading / Error ─── */
+.loading-block,
+.error-block {
   text-align: center;
+  padding: 80px 0;
+  color: var(--plex-text-secondary);
 }
-
-.back-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: rgba(255, 255, 255, 0.9);
-  text-decoration: none;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
-  transition: all 0.3s ease;
-  padding: 0.75rem 1.5rem;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(20px);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.back-button:hover {
-  background: rgba(255, 255, 255, 0.2);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
-}
-
-.icon {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  stroke-width: 2;
-  fill: none;
-}
-
-.spinning {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.playlist-title {
-  font-size: 3rem;
-  font-weight: 800;
-  color: white;
-  margin: 0;
-}
-
-.playlist-description {
-  font-size: 1.1rem;
-  color: rgba(255, 255, 255, 0.8);
-  margin-top: 0.5rem;
-  line-height: 1.6;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-}
-
-.loading, .error {
-  text-align: center;
-  padding: 4rem;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(30px);
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-}
-
-.spinner {
-  width: 60px;
-  height: 60px;
-  border: 4px solid rgba(255, 255, 255, 0.3);
-  border-top: 4px solid #667eea;
+.spinner-ring {
+  width: 48px;
+  height: 48px;
+  border: 3px solid rgba(255,255,255,0.1);
+  border-top-color: var(--plex-accent);
   border-radius: 50%;
   animation: spin 1s linear infinite;
-  margin: 0 auto 2rem;
-  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+  margin: 0 auto 16px;
+}
+.error-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--plex-error);
+  margin-bottom: 12px;
+}
+.error-text {
+  color: var(--plex-text);
+  margin-bottom: 16px;
 }
 
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+/* ─── Header Hero ─── */
+.header-hero {
+  position: relative;
+  border-radius: var(--plex-radius-xl);
+  overflow: hidden;
+  margin-bottom: 24px;
+  padding: 40px;
+  background: linear-gradient(135deg, #2E1A0F 0%, #1A1D24 55%, #1A1D24 100%);
+}
+.header-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 50% at 85% 15%, rgba(229, 160, 13, 0.14) 0%, transparent 60%);
+  pointer-events: none;
 }
 
-.playlist-content {
-  display: grid;
-  gap: 3rem;
-  grid-template-columns: 1fr 2fr;
-}
-
-.info-card, .download-section {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(30px);
-  border-radius: 24px;
-  padding: 2rem;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
-}
-
-.info-card:hover, .download-section:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.info-card {
-  margin-bottom: 2rem;
-}
-
-.info-card h2, .download-section h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin-bottom: 1.5rem;
-  color: white;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-}
-
-.info-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.info-item {
-  display: flex;
-  justify-content: space-between;
+.back-pill {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
   align-items: center;
-  padding: 0.75rem 0.5rem;
-  border-radius: 8px;
-  background: rgba(255,255,255,0.03);
-}
-
-.info-item .label {
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--plex-radius-lg);
+  font-size: 0.9rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
-  min-width: 100px;
-  margin-right: 1rem;
-  text-align: left;
-  background: none;
-  padding: 0;
-  border-radius: 0;
+  color: var(--plex-text-secondary);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--plex-border);
+  text-decoration: none;
+  margin-bottom: 24px;
+  transition: all 0.2s ease;
+}
+.back-pill:hover {
+  color: var(--plex-text);
+  background: rgba(255,255,255,0.10);
+}
+.back-icon {
+  width: 16px;
+  height: 16px;
 }
 
-.info-item .value {
-  color: white;
-  font-weight: 500;
-  text-align: right;
-  background: none;
-  padding: 0;
-  border-radius: 0;
+.header-layout {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
 }
 
-.download-options {
-  display: grid;
-  gap: 1.5rem;
+.header-art {
+  width: 140px;
+  height: 140px;
+  border-radius: var(--plex-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--plex-shadow-lg);
+}
+.header-art-icon {
+  width: 48px;
+  height: 48px;
+  color: rgba(255,255,255,0.9);
 }
 
-.form-group {
-  margin-bottom: 1.5rem;
+.header-meta {
+  flex: 1;
+  min-width: 0;
 }
 
-.form-group label {
-  display: block;
-  margin-bottom: 0.75rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
+.header-title {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-bottom: 8px;
+  color: var(--plex-text);
+  word-break: break-word;
 }
 
-.form-input {
-  width: 100%;
-  padding: 1rem;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
+.header-summary {
   font-size: 1rem;
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
-  backdrop-filter: blur(10px);
-  transition: all 0.3s ease;
+  color: var(--plex-text-secondary);
+  line-height: 1.5;
+  margin-bottom: 16px;
+  max-width: 560px;
+  word-break: break-word;
 }
 
-.form-input:focus {
-  outline: none;
-  border-color: #667eea;
-  background: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3);
+.header-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.form-input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.help-text {
-  display: block;
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.download-btn {
-  margin-top: 1rem;
-  width: 100%;
-  padding: 1rem 2rem;
-  font-size: 1.1rem;
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--plex-radius-lg);
+  font-size: 0.82rem;
   font-weight: 600;
-  border-radius: 12px;
-  transition: all 0.3s ease;
+  color: var(--plex-text-secondary);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--plex-border);
+}
+.pill-badge.accent {
+  color: var(--plex-accent);
+  background: rgba(229, 160, 13, 0.10);
+  border-color: rgba(229, 160, 13, 0.2);
 }
 
-.tracks-section {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(30px);
-  border-radius: 24px;
-  padding: 2rem;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+/* ─── Download Panel ─── */
+.download-panel {
+  margin-bottom: 32px;
+}
+.panel-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.panel-field {
+  flex: 1;
+  min-width: 0;
+}
+.field-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--plex-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+.download-action {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
-.tracks-section h2 {
-  font-size: 1.5rem;
+/* ─── Tracks ─── */
+.tracks-wrap {
+  margin-bottom: 40px;
+}
+.tracks-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.tracks-title {
+  font-size: 1.25rem;
   font-weight: 700;
-  margin-bottom: 1.5rem;
-  color: white;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+.tracks-count {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--plex-text-muted);
 }
 
 .tracks-list {
   display: grid;
-  gap: 0.75rem;
+  gap: 6px;
 }
 
-.track-item {
+.track-row {
   display: flex;
   align-items: center;
-  padding: 1.25rem;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 16px;
-  transition: all 0.3s ease;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  margin-bottom: 0.75rem;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: var(--plex-radius-md);
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+  min-width: 0;
+}
+.track-row:hover {
+  background: var(--plex-bg-elevated);
+  border-color: var(--plex-border);
 }
 
-.track-item:hover {
-  background: rgba(255, 255, 255, 0.12);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.track-number {
-  width: 50px;
-  font-weight: 700;
-  color: white;
-  text-align: center;
-  margin-right: 1.5rem;
-  font-size: 1.2rem;
+.track-num {
+  width: 32px;
+  text-align: right;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--plex-text-muted);
+  flex-shrink: 0;
 }
 
 .track-info {
   flex: 1;
-  margin: 0 1.5rem;
   min-width: 0;
 }
-
-.track-title {
+.track-name {
   font-weight: 600;
-  color: white;
-  margin-bottom: 0.5rem;
-  font-size: 1.1rem;
-}
-
-.track-artist {
   font-size: 0.95rem;
-  color: rgba(255, 255, 255, 0.8);
-  margin-bottom: 0.25rem;
+  color: var(--plex-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+.track-details {
+  font-size: 0.82rem;
+  color: var(--plex-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.track-album {
+.track-time {
   font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.track-duration {
-  font-size: 0.9rem;
-  color: rgba(255, 255, 255, 0.7);
-  margin: 0 1.5rem;
   font-weight: 500;
+  color: var(--plex-text-muted);
+  flex-shrink: 0;
+  min-width: 44px;
+  text-align: right;
 }
 
-.track-actions {
-  margin-left: auto;
+.track-dl {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.track-row:hover .track-dl {
+  opacity: 1;
 }
 
-.btn {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 12px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  backdrop-filter: blur(10px);
+/* ─── Icons ─── */
+.icon {
+  width: 16px;
+  height: 16px;
+}
+.spinning {
+  animation: spin 1s linear infinite;
 }
 
-.btn-primary {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
-}
-
-.btn-primary:hover:not(:disabled) {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 35px rgba(102, 126, 234, 0.4);
-}
-
-.btn-primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.btn-small {
-  padding: 0.75rem;
-  font-size: 0.9rem;
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
-}
-
-.btn-small:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.2);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-}
-
+/* ─── Responsive ─── */
 @media (max-width: 768px) {
-  .playlist-viewer {
-    padding: 1rem;
+  .header-hero {
+    padding: 24px;
   }
-  
-  .playlist-title {
-    font-size: 2rem;
-  }
-  
-  .playlist-content {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-  
-  .track-item {
+  .header-layout {
     flex-direction: column;
     align-items: flex-start;
-    gap: 1rem;
-    padding: 1.5rem;
   }
-  
-  .track-number {
-    align-self: flex-start;
-    margin-right: 0;
-    margin-bottom: 0.5rem;
+  .header-art {
+    width: 100px;
+    height: 100px;
   }
-  
-  .track-duration, .track-actions {
-    align-self: flex-end;
+  .header-title {
+    font-size: 1.7rem;
   }
-  
-  .track-info {
-    margin: 0;
+  .panel-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .download-action {
     width: 100%;
   }
+  .track-dl {
+    opacity: 1;
+  }
 }
-</style> 
+</style>
